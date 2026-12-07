@@ -132,6 +132,8 @@
   }
   .plan-empty{margin:0;padding:20px;color:var(--faint);font-size:13.5px}
   .videos{list-style:none;margin:0;padding:8px 0}
+  .pager{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 20px 14px;color:var(--faint);font-size:12.5px}
+  .pager .btn:disabled{opacity:.35}
 
   /* ---------- video rows ---------- */
   .video{
@@ -619,6 +621,9 @@ function ask({ title, message, ok = "Confirm", danger = false }){
 }
 
 /* -------------------------------------------------------------- timeline */
+const PAGE_SIZE = 15;
+const planPages = {};
+
 function renderTimeline(){
   const wrap = $("#plans");
   const empty = $("#empty");
@@ -659,11 +664,25 @@ function growDescriptions(root){
   root.querySelectorAll(".vdesc").forEach(growDescription);
 }
 
+function pageCount(plan){
+  return Math.max(1, Math.ceil(plan.videos.length / PAGE_SIZE));
+}
+function currentPage(plan){
+  const page = planPages[plan.id] || 0;
+  return Math.min(Math.max(0, page), pageCount(plan) - 1);
+}
+
 function planCard(plan){
   const videos = plan.videos;
   const live = videos.filter(v => v.status === "live").length;
+  const page = currentPage(plan);
+  const start = page * PAGE_SIZE;
+  const newestFirst = videos.slice().reverse();
+  const shown = newestFirst.slice(start, start + PAGE_SIZE);
+  const pages = pageCount(plan);
   const rows = videos.length
-    ? '<ol class="videos">' + videos.map(v => videoRow(v)).join("") + '</ol>'
+    ? '<ol class="videos">' + shown.map(v => videoRow(v)).join("") + '</ol>' +
+      (pages > 1 ? pagerRow(plan, page, pages, start, shown.length) : "")
     : '<p class="plan-empty">No videos yet — add a few to lay out the timeline.</p>';
 
   return (
@@ -687,6 +706,16 @@ function planCard(plan){
       '</header>' +
       rows +
     '</article>'
+  );
+}
+
+function pagerRow(plan, page, pages, start, count){
+  return (
+    '<div class="pager">' +
+      '<button class="btn small" data-act="page" data-plan="' + plan.id + '" data-dir="-1"' + (page === 0 ? " disabled" : "") + '>‹ Previous</button>' +
+      '<span>' + (start + 1) + '–' + (start + count) + ' of ' + plan.videos.length + ' · page ' + (page + 1) + ' of ' + pages + '</span>' +
+      '<button class="btn small" data-act="page" data-plan="' + plan.id + '" data-dir="1"' + (page === pages - 1 ? " disabled" : "") + '>Next ›</button>' +
+    '</div>'
   );
 }
 
@@ -1127,6 +1156,10 @@ function wireTimeline(){
 
     if (act === "add" && plan) addVideosModal(plan);
     else if (act === "settings" && plan) planModal(plan);
+    else if (act === "page" && plan){
+      planPages[plan.id] = currentPage(plan) + Number(target.dataset.dir);
+      renderTimeline();
+    }
     else if (act === "edit-video" && found) videoModal(found.video, found.plan);
     else if (act === "delete-video" && found){
       if (await ask({
