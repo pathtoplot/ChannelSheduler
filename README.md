@@ -51,6 +51,22 @@ dentdale, then `occ files:scan`) and uploads the same mirror to OCIS
 snapshotted with SQLite's backup API from inside the running container, so the
 mirrored `data/channelscheduler.db` stays consistent while the app is in use.
 
+### Scheduled mirror
+
+`systemd/channel-scheduler-sync.{service,timer}` run `scripts/sync-cloud.sh`
+daily at 02:30 Europe/London, with `Persistent=true` so a run missed while the
+machine was off happens after boot. Install or refresh with:
+
+```bash
+sudo ./scripts/install-timer.sh
+systemctl start channel-scheduler-sync.service    # run it once now
+journalctl -u channel-scheduler-sync.service -n 30
+systemctl list-timers channel-scheduler-sync.timer
+```
+
+The timer only mirrors to Nextcloud and OCIS; it never commits or pushes to
+git.
+
 OCIS credentials live in `/opt/channel-scheduler/.ocis-webdav.env`, mode 0600
 and git-ignored:
 
