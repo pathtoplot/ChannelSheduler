@@ -7,8 +7,8 @@ same number of days, so the run slides along the timeline instead of leaving a
 hole.
 
 - **Timeline** (`/`) — plans, their rhythm, and each video's title, date,
-  status (idea → scripted → filmed → edited → live), an information label
-  (type or pick a suggestion) and notes.
+  status (idea → scripted → filmed → edited → live), a description/notes box,
+  and an information label (type or pick a suggestion).
 - **Calendar** (`/calendar`) — one month grid across every plan. Drag a video
   onto another day to reschedule it; the "shift the following videos" box is
   ticked by default, so the rest of the run moves with it.

@@ -135,8 +135,8 @@
   /* ---------- video rows ---------- */
   .video{
     display:grid;gap:6px 12px;align-items:center;
-    grid-template-columns:30px 140px minmax(0,1fr) 128px 118px 30px 30px;
-    grid-template-areas:"idx date title info status note del";
+    grid-template-columns:30px 140px minmax(0,1fr) minmax(0,1fr) 128px 118px 30px 30px;
+    grid-template-areas:"idx date title desc info status note del";
     padding:7px 20px;border-left:2px solid transparent;
     transition:background .12s;
   }
@@ -164,6 +164,13 @@
   .vinfo::placeholder{color:var(--faint)}
   .vinfo:hover{border-color:var(--line-soft)}
   .vinfo:focus{outline:none;border-color:var(--accent);background:#0d1420;color:var(--text)}
+  .vdesc{
+    grid-area:desc;width:100%;background:transparent;border:1px solid transparent;
+    border-radius:8px;padding:7px 9px;font-size:13px;min-width:0;color:var(--muted);
+  }
+  .vdesc::placeholder{color:var(--faint)}
+  .vdesc:hover{border-color:var(--line-soft)}
+  .vdesc:focus{outline:none;border-color:var(--accent);background:#0d1420;color:var(--text)}
   .vstatus{
     grid-area:status;width:100%;background:var(--panel-2);
     border:1px solid var(--line-soft);border-radius:8px;padding:6px 8px;
@@ -342,6 +349,7 @@
       grid-template-columns:26px minmax(0,1fr) auto 26px;
       grid-template-areas:
         "idx title title del"
+        "idx desc desc note"
         "idx date status note"
         "idx info info info";
       padding:9px 14px;
@@ -662,9 +670,11 @@ function planCard(plan){
 function videoRow(v){
   const meta = STATUS[v.status] || STATUS.idea;
   const past = v.date < state.today && v.status !== "live";
+  const descFirst = (v.notes || "").split("\n")[0];
   return (
     '<li class="video' + (past ? " is-past" : "") + '" data-video="' + v.id + '" style="--st:' + meta.color + '">' +
       '<span class="vidx">' + (v.position + 1) + '</span>' +
+      '<input class="vdesc" data-video-notes="' + v.id + '" value="' + esc(descFirst) + '" maxlength="4000" placeholder="Description" aria-label="Description" title="' + esc(v.notes || "") + '">' +
       '<input class="vinfo" list="videoInfoOptions" data-video-info="' + v.id + '" value="' + esc(v.info || "") + '" maxlength="200" placeholder="Info" aria-label="Information">' +
       '<button class="vdate" data-act="edit-video" data-video="' + v.id + '" title="Change the upload date">' +
         '<b>' + fmtShort(v.date) + '</b><small>' + relLabel(v.date) + '</small>' +
@@ -673,7 +683,7 @@ function videoRow(v){
       '<select class="vstatus" data-video-status="' + v.id + '" style="--st:' + meta.color + '" aria-label="Status">' +
         STATUS_ORDER.map(s => '<option value="' + s + '"' + (s === v.status ? " selected" : "") + '>' + STATUS[s].label + '</option>').join("") +
       '</select>' +
-      '<button class="icon vnote' + (v.notes ? " has-notes" : "") + '" data-act="edit-video" data-video="' + v.id + '" title="' + (v.notes ? esc(v.notes) : "Add notes") + '">' +
+      '<button class="icon vnote' + (v.notes ? " has-notes" : "") + '" data-act="edit-video" data-video="' + v.id + '" title="' + (v.notes ? esc(v.notes) : "Add a description") + '">' +
         '<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h8"/></svg>' +
       '</button>' +
       '<button class="icon vdel" data-act="delete-video" data-video="' + v.id + '" title="Remove this video">' +
@@ -901,7 +911,7 @@ function videoModal(video, plan, opts = {}){
         : '<p class="preview">This is the last video in the plan, so nothing follows it.</p>') +
 
       '<p class="preview" id="movePreview"></p>' +
-      '<label>Notes<textarea name="notes" rows="3" maxlength="4000" placeholder="Script ideas, thumbnail notes, references…">' + esc(video.notes) + '</textarea></label>' +
+      '<label>Description / notes<textarea name="notes" rows="3" maxlength="4000" placeholder="Script ideas, thumbnail notes, references…">' + esc(video.notes) + '</textarea></label>' +
 
       '<div class="modal-actions">' +
         '<button type="button" class="btn danger" id="deleteVideo">Delete</button>' +
@@ -1152,6 +1162,23 @@ function wireTimeline(){
   });
   wrap.addEventListener("keydown", event => {
     const input = event.target.closest("[data-video-info]");
+    if (input && event.key === "Enter"){ event.preventDefault(); input.blur(); }
+  });
+  wrap.addEventListener("change", async event => {
+    const input = event.target.closest("[data-video-notes]");
+    if (!input) return;
+    const found = findVideo(input.dataset.videoNotes);
+    if (!found) return;
+    const value = input.value.trim();
+    // The row shows only the first line; leave longer notes alone unless edited.
+    if (value === (found.video.notes || "").split("\n")[0].trim()) return;
+    try {
+      await api("PATCH", "/api/videos/" + found.video.id, { notes: value });
+      renderAll();
+    } catch (err){ toast(err.message, true); }
+  });
+  wrap.addEventListener("keydown", event => {
+    const input = event.target.closest("[data-video-notes]");
     if (input && event.key === "Enter"){ event.preventDefault(); input.blur(); }
   });
 }
