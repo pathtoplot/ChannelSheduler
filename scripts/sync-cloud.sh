@@ -35,7 +35,7 @@ snapshot_db() {
   local dest="$1"
   mkdir -p "$(dirname "$dest")"
   if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
-    docker exec "$CONTAINER" python - <<'PY'
+    docker exec -i "$CONTAINER" python - <<'PY'
 import sqlite3
 
 src = sqlite3.connect("/app/data/channelscheduler.db", timeout=10)
