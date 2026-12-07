@@ -1,0 +1,27 @@
+# ChannelScheduler: plan video creation and the upload calendar.
+# Published on dentdale's loopback only; the tailnet gets in through
+# `tailscale serve --https=8089` at https://dentdale.tuna-shaula.ts.net:8089/.
+#
+# The SQLite database lives in ./data (bind mount) so rebuilding the image
+# never wipes the plans.
+name: channel-scheduler
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  app:
+    build: .
+    image: channel-scheduler:local
+    container_name: channel-scheduler-app
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/London
+    ports:
+      - "127.0.0.1:8089:8000"
+    volumes:
+      - ./data:/app/data
+    logging: *logging

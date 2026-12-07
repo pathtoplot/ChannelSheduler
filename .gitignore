@@ -1,0 +1,5 @@
+data/
+__pycache__/
+*.pyc
+.ocis-webdav.env
+.DS_Store
