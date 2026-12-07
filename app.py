@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS videos (
     title    TEXT    NOT NULL,
     date     TEXT    NOT NULL,
     status   TEXT    NOT NULL DEFAULT 'idea',
+    info     TEXT    NOT NULL DEFAULT '',
     notes    TEXT    NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_videos_plan ON videos(plan_id, position);
@@ -108,6 +109,11 @@ def init_db() -> None:
     os.makedirs(directory, exist_ok=True)
     with db() as conn:
         conn.executescript(SCHEMA)
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(videos)")}
+        if "info" not in columns:
+            conn.execute(
+                "ALTER TABLE videos ADD COLUMN info TEXT NOT NULL DEFAULT ''"
+            )
 
 
 def today() -> date:
@@ -204,6 +210,7 @@ def video_json(row: sqlite3.Row) -> dict:
         "title": row["title"],
         "date": row["date"],
         "status": row["status"],
+        "info": row["info"],
         "notes": row["notes"],
     }
 
@@ -453,10 +460,11 @@ def update_video(video_id: int, data: dict) -> None:
         row = get_video(conn, video_id)
         title = as_text(data["title"], "title", 200, required=True) if "title" in data else row["title"]
         status = as_status(data["status"]) if "status" in data else row["status"]
+        info = as_text(data["info"], "info", 200) if "info" in data else row["info"]
         notes = as_text(data["notes"], "notes", 4000) if "notes" in data else row["notes"]
         conn.execute(
-            "UPDATE videos SET title = ?, status = ?, notes = ? WHERE id = ?",
-            (title, status, notes, video_id),
+            "UPDATE videos SET title = ?, status = ?, info = ?, notes = ? WHERE id = ?",
+            (title, status, info, notes, video_id),
         )
         if data.get("date") is not None and data.get("date") != "":
             move_video(conn, row, as_date(data["date"]), bool(data.get("ripple", False)))
@@ -521,6 +529,8 @@ def build_ics() -> str:
             )
             end = start + timedelta(minutes=30)
             description = f"Status: {video['status']}"
+            if video["info"]:
+                description += f"\nInfo: {video['info']}"
             if video["notes"]:
                 description += f"\n{video['notes']}"
             lines += [

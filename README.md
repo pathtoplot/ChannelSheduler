@@ -7,7 +7,8 @@ same number of days, so the run slides along the timeline instead of leaving a
 hole.
 
 - **Timeline** (`/`) — plans, their rhythm, and each video's title, date,
-  status (idea → scripted → filmed → edited → live) and notes.
+  status (idea → scripted → filmed → edited → live), an information label
+  (type or pick a suggestion) and notes.
 - **Calendar** (`/calendar`) — one month grid across every plan. Drag a video
   onto another day to reschedule it; the "shift the following videos" box is
   ticked by default, so the rest of the run moves with it.
@@ -96,7 +97,7 @@ OCIS_DEST=Work/ChannelSheduler
 | DELETE | `/api/plans/{id}` | remove a plan and its videos |
 | POST | `/api/plans/{id}/videos` | append videos on the plan's rhythm |
 | POST | `/api/plans/{id}/normalise` | recompute every date from start + frequency |
-| PATCH | `/api/videos/{id}` | title, status, notes, and `date` + `ripple` |
+| PATCH | `/api/videos/{id}` | title, info, status, notes, and `date` + `ripple` |
 | DELETE | `/api/videos/{id}` | remove one video and reindex the rest |
 
 `PATCH /api/videos/{id}` with `{"date": "YYYY-MM-DD", "ripple": true}` moves
