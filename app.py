@@ -27,7 +27,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 TZ_NAME = os.environ.get("TZ", "Europe/London")
 DB_PATH = os.environ.get("DB_PATH") or os.path.join(BASE, "data", "channelscheduler.db")
 
-STATUSES = ("idea", "scripted", "filmed", "edited", "live")
+STATUSES = ("idea", "scripted", "filmed", "edited", "live", "archived")
 UNITS = ("days", "weeks", "months")
 COLORS = (
     "#5b9dff",

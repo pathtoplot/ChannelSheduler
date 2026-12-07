@@ -147,6 +147,8 @@
   .video:hover{background:rgba(255,255,255,.022);border-left-color:var(--st)}
   .video.is-past{opacity:.62}
   .video.is-past:hover{opacity:.85}
+  .video.is-archived{opacity:.4;filter:grayscale(1)}
+  .video.is-archived:hover{opacity:.7}
   .vidx{grid-area:idx;font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums;text-align:center}
   .vdate{
     grid-area:date;display:flex;flex-direction:column;align-items:flex-start;gap:1px;
@@ -484,8 +486,9 @@ const STATUS = {
   filmed:   {label:"Filmed",   color:"#f5c451"},
   edited:   {label:"Edited",   color:"#a78bfa"},
   live:     {label:"Live",     color:"#3ddc97"},
+  archived: {label:"Archived", color:"#5d6678"},
 };
-const STATUS_ORDER = ["idea","scripted","filmed","edited","live"];
+const STATUS_ORDER = ["idea","scripted","filmed","edited","live","archived"];
 const PALETTE = ["#5b9dff","#ff8a5c","#a78bfa","#3ddc97","#f5c451","#ff6fb1","#38d0e8","#b9d94b"];
 const DAY = 86400000;
 const onCalendarPage = /^\/calendar\/?$/.test(location.pathname);
@@ -723,7 +726,7 @@ function videoRow(v){
   const meta = STATUS[v.status] || STATUS.idea;
   const past = v.date < state.today && v.status !== "live";
   return (
-    '<li class="video' + (past ? " is-past" : "") + '" data-video="' + v.id + '" style="--st:' + meta.color + '">' +
+    '<li class="video' + (past ? " is-past" : "") + (v.status === "archived" ? " is-archived" : "") + '" data-video="' + v.id + '" style="--st:' + meta.color + '">' +
       '<span class="vidx">' + (v.position + 1) + '</span>' +
       '<textarea class="vdesc" data-video-notes="' + v.id + '" rows="1" maxlength="4000" placeholder="Description" aria-label="Description">' + esc(v.notes || "") + '</textarea>' +
       '<input class="vinfo" list="videoInfoOptions" data-video-info="' + v.id + '" value="' + esc(v.info || "") + '" maxlength="200" placeholder="Info" aria-label="Information">' +
@@ -1117,7 +1120,7 @@ function renderUpcoming(){
   for (const plan of state.plans){
     if (hiddenPlans.has(plan.id)) continue;
     for (const v of plan.videos){
-      if (v.date >= state.today && v.status !== "live") items.push({ video:v, plan });
+      if (v.date >= state.today && v.status !== "live" && v.status !== "archived") items.push({ video:v, plan });
     }
   }
   items.sort((a, b) => a.video.date.localeCompare(b.video.date) || a.plan.upload_time.localeCompare(b.plan.upload_time));
