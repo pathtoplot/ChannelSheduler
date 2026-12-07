@@ -107,6 +107,7 @@
     margin-bottom:22px;overflow:hidden;
     box-shadow:0 12px 32px rgba(0,0,0,.22);
   }
+  .plan.is-editing{overflow:visible}
   .plan::before{
     content:"";position:absolute;inset:0 0 auto;height:3px;
     background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 30%,transparent));
@@ -134,6 +135,7 @@
 
   /* ---------- video rows ---------- */
   .video{
+    position:relative;
     display:grid;gap:6px 12px;align-items:center;
     grid-template-columns:4px 140px minmax(100px,1fr) minmax(0,2.5fr) 128px 118px 30px 30px;
     grid-template-areas:"idx date title desc info status note del";
@@ -173,6 +175,12 @@
   .vdesc::placeholder{color:var(--faint)}
   .vdesc:hover{border-color:var(--line-soft)}
   .vdesc:focus{outline:none;border-color:var(--accent);background:#0d1420;color:var(--text)}
+  .vdesc.is-open{
+    position:absolute;left:0;top:0;z-index:20;
+    width:max(100%,360px);height:auto;min-height:34px;
+    background:#0d1420;color:var(--text);
+    box-shadow:0 14px 36px rgba(0,0,0,.5);
+  }
   .vstatus{
     grid-area:status;width:100%;background:var(--panel-2);
     border:1px solid var(--line-soft);border-radius:8px;padding:6px 8px;
@@ -639,8 +647,10 @@ function renderTimeline(){
   growDescriptions(wrap);
 }
 
-// Description boxes wrap and drop down to fit their text.
+// A focused Description box opens over the rows below it; it never changes row height.
 function growDescription(el){
+  el.style.height = "";
+  if (!el.classList.contains("is-open")) return;
   el.style.height = "auto";
   // border-box: the explicit height must include the borders or the last line clips.
   el.style.height = (el.scrollHeight + (el.offsetHeight - el.clientHeight)) + "px";
@@ -1187,6 +1197,20 @@ function wireTimeline(){
       await api("PATCH", "/api/videos/" + found.video.id, { notes: value });
       renderAll();
     } catch (err){ toast(err.message, true); }
+  });
+  wrap.addEventListener("focusin", event => {
+    const input = event.target.closest("[data-video-notes]");
+    if (!input) return;
+    input.classList.add("is-open");
+    input.closest(".plan").classList.add("is-editing");
+    growDescription(input);
+  });
+  wrap.addEventListener("focusout", event => {
+    const input = event.target.closest("[data-video-notes]");
+    if (!input) return;
+    input.classList.remove("is-open");
+    input.closest(".plan").classList.remove("is-editing");
+    growDescription(input);
   });
   wrap.addEventListener("input", event => {
     const input = event.target.closest("[data-video-notes]");
