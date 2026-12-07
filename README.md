@@ -51,6 +51,15 @@ dentdale, then `occ files:scan`) and uploads the same mirror to OCIS
 snapshotted with SQLite's backup API from inside the running container, so the
 mirrored `data/channelscheduler.db` stays consistent while the app is in use.
 
+Two database copies are kept in `data/`:
+
+- `channelscheduler.db` — the latest snapshot, rewritten on every run.
+- `backups/channelscheduler-YYYY-MM-DD.db` — one dated copy per day, with the
+  last 7 kept (`KEEP_DAYS`, override with `KEEP_DAYS=14 ./scripts/sync-cloud.sh`).
+  Older copies are pruned locally and deleted from OCIS to match.
+
+`data/` is git-ignored, so none of these copies enter the public repository.
+
 ### Scheduled mirror
 
 `systemd/channel-scheduler-sync.{service,timer}` run `scripts/sync-cloud.sh`
