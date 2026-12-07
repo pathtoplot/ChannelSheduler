@@ -167,6 +167,8 @@
   .vdesc{
     grid-area:desc;width:100%;background:transparent;border:1px solid transparent;
     border-radius:8px;padding:7px 9px;font-size:13px;min-width:0;color:var(--muted);
+    font-family:inherit;line-height:1.4;resize:none;overflow:hidden;
+    min-height:34px;align-self:center;
   }
   .vdesc::placeholder{color:var(--faint)}
   .vdesc:hover{border-color:var(--line-soft)}
@@ -634,6 +636,17 @@ function renderTimeline(){
     (nextDate ? '<span class="stat">next upload <b>' + fmtShort(nextDate) + '</b></span>' : "");
 
   wrap.innerHTML = state.plans.map(planCard).join("");
+  growDescriptions(wrap);
+}
+
+// Description boxes wrap and drop down to fit their text.
+function growDescription(el){
+  el.style.height = "auto";
+  // border-box: the explicit height must include the borders or the last line clips.
+  el.style.height = (el.scrollHeight + (el.offsetHeight - el.clientHeight)) + "px";
+}
+function growDescriptions(root){
+  root.querySelectorAll(".vdesc").forEach(growDescription);
 }
 
 function planCard(plan){
@@ -670,11 +683,10 @@ function planCard(plan){
 function videoRow(v){
   const meta = STATUS[v.status] || STATUS.idea;
   const past = v.date < state.today && v.status !== "live";
-  const descFirst = (v.notes || "").split("\n")[0];
   return (
     '<li class="video' + (past ? " is-past" : "") + '" data-video="' + v.id + '" style="--st:' + meta.color + '">' +
       '<span class="vidx">' + (v.position + 1) + '</span>' +
-      '<input class="vdesc" data-video-notes="' + v.id + '" value="' + esc(descFirst) + '" maxlength="4000" placeholder="Description" aria-label="Description" title="' + esc(v.notes || "") + '">' +
+      '<textarea class="vdesc" data-video-notes="' + v.id + '" rows="1" maxlength="4000" placeholder="Description" aria-label="Description">' + esc(v.notes || "") + '</textarea>' +
       '<input class="vinfo" list="videoInfoOptions" data-video-info="' + v.id + '" value="' + esc(v.info || "") + '" maxlength="200" placeholder="Info" aria-label="Information">' +
       '<button class="vdate" data-act="edit-video" data-video="' + v.id + '" title="Change the upload date">' +
         '<b>' + fmtShort(v.date) + '</b><small>' + relLabel(v.date) + '</small>' +
@@ -1170,17 +1182,17 @@ function wireTimeline(){
     const found = findVideo(input.dataset.videoNotes);
     if (!found) return;
     const value = input.value.trim();
-    // The row shows only the first line; leave longer notes alone unless edited.
-    if (value === (found.video.notes || "").split("\n")[0].trim()) return;
+    if (value === (found.video.notes || "").trim()) return;
     try {
       await api("PATCH", "/api/videos/" + found.video.id, { notes: value });
       renderAll();
     } catch (err){ toast(err.message, true); }
   });
-  wrap.addEventListener("keydown", event => {
+  wrap.addEventListener("input", event => {
     const input = event.target.closest("[data-video-notes]");
-    if (input && event.key === "Enter"){ event.preventDefault(); input.blur(); }
+    if (input) growDescription(input);
   });
+  window.addEventListener("resize", () => growDescriptions(wrap));
 }
 
 function wireCalendar(){
