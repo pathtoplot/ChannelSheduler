@@ -680,8 +680,9 @@ function planCard(plan){
   const live = videos.filter(v => v.status === "live").length;
   const page = currentPage(plan);
   const start = page * PAGE_SIZE;
-  const newestFirst = videos.slice().reverse();
-  const shown = newestFirst.slice(start, start + PAGE_SIZE);
+  const ordered = videos.filter(v => v.status !== "archived")
+    .concat(videos.filter(v => v.status === "archived"));
+  const shown = ordered.slice(start, start + PAGE_SIZE);
   const pages = pageCount(plan);
   const rows = videos.length
     ? '<ol class="videos">' + shown.map(v => videoRow(v)).join("") + '</ol>' +
