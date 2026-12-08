@@ -1379,6 +1379,21 @@ function wireGlobal(){
   // pages — the calendar page has its own drag targets.
 }
 
+// An open tab reloads once the day has rolled over (after 00:01 London time,
+// the server's clock) so the "today" markers and day counts are right.
+// Skipped while a dialog is open so nothing being typed is lost.
+const londonDate = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/London"});
+const londonTime = new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+function reloadAfterMidnight(){
+  setInterval(() => {
+    const now = new Date();
+    if (!state.today || londonDate.format(now) <= state.today) return;
+    if (londonTime.format(now) < "00:01") return;
+    if (!$("#modal").hidden) return;
+    location.reload();
+  }, 60000);
+}
+
 async function boot(){
   showPage();
   try {
@@ -1390,6 +1405,7 @@ async function boot(){
   if (onCalendarPage) initCal();
   renderAll();
   wireGlobal();
+  reloadAfterMidnight();
 }
 
 boot();
