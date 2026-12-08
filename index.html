@@ -91,6 +91,38 @@
   .view-head{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:22px}
   .view-head h1{font-size:26px;font-weight:680}
   .view-head p{margin:5px 0 0;color:var(--muted);font-size:13.5px;max-width:60ch}
+  .gantt{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);box-shadow:var(--shadow);overflow:auto}
+  .g-inner{display:inline-block;min-width:100%}
+  .g-head,.g-row{display:flex}
+  .g-head{position:sticky;top:0;z-index:2}
+  .g-corner{
+    position:sticky;left:0;z-index:3;flex:0 0 230px;width:230px;box-sizing:border-box;padding:9px 14px;
+    background:var(--panel-2);border-right:1px solid var(--line);border-bottom:1px solid var(--line);
+    color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;
+  }
+  .g-months{position:relative;flex:0 0 auto;height:34px;background:var(--panel-2);border-bottom:1px solid var(--line)}
+  .g-month{position:absolute;top:0;bottom:0;padding:9px 8px;font-size:12px;color:var(--muted);border-left:1px solid var(--line-soft);white-space:nowrap;overflow:hidden;box-sizing:border-box}
+  .g-row{height:44px;border-bottom:1px solid var(--line-soft)}
+  .g-label{
+    position:sticky;left:0;z-index:1;flex:0 0 230px;width:230px;box-sizing:border-box;min-width:0;
+    display:flex;flex-direction:column;justify-content:center;padding:0 14px;
+    background:var(--panel);border-right:1px solid var(--line);
+  }
+  .g-title{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .g-plan{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .g-track{
+    position:relative;flex:0 0 auto;
+    background-image:linear-gradient(to right,rgba(255,255,255,.045) 1px,transparent 1px);
+    background-size:42px 100%;
+  }
+  .g-today{position:absolute;top:0;bottom:0;border-left:1px dashed var(--accent);pointer-events:none;z-index:1}
+  .g-bar{
+    position:absolute;top:50%;height:16px;margin-top:-8px;z-index:2;padding:0;border:0;border-radius:5px;
+    background:var(--st);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);cursor:pointer;transition:filter .12s;
+  }
+  .g-bar:hover{filter:brightness(1.2)}
+  .g-row.is-archived .g-bar{opacity:.4;filter:grayscale(1)}
+  .g-row.is-archived .g-label{opacity:.55}
   .stats{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
   .stat{
     border:1px solid var(--line-soft);background:var(--panel);
@@ -416,6 +448,10 @@
         <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3.5v3M16 3.5v3"/></svg>
         Calendar
       </a>
+      <a class="tab" href="/projected" data-view="projected">
+        <svg viewBox="0 0 24 24"><path d="M4 5h9M4 12h14M4 19h6"/><path d="M4 3v18" opacity=".35"/></svg>
+        Projected
+      </a>
     </nav>
     <div class="top-actions">
       <a class="btn ghost" href="/calendar.ics" title="Download every upload as an .ics calendar">Export .ics</a>
@@ -440,6 +476,17 @@
       <p>Pick a start date and a rhythm — say every Tuesday, or every 2 weeks — and ChannelScheduler lays out the upload slots for you.</p>
       <button class="btn primary" id="emptyNew">+ Create a plan</button>
     </div>
+  </section>
+
+  <!-- ---------------------------------------------------------- projected -->
+  <section class="view" id="view-projected" hidden>
+    <div class="view-head">
+      <div>
+        <h1>Projected</h1>
+        <p>Each bar runs from the previous upload to the video's upload date, so the bars show the schedule as a Gantt chart. Click a bar to edit that video.</p>
+      </div>
+    </div>
+    <div class="gantt" id="projChart"></div>
   </section>
 
   <!-- ---------------------------------------------------------- calendar -->
@@ -492,6 +539,7 @@ const STATUS_ORDER = ["idea","scripted","filmed","edited","live","archived"];
 const PALETTE = ["#5b9dff","#ff8a5c","#a78bfa","#3ddc97","#f5c451","#ff6fb1","#38d0e8","#b9d94b"];
 const DAY = 86400000;
 const onCalendarPage = /^\/calendar\/?$/.test(location.pathname);
+const onProjectedPage = /^\/projected\/?$/.test(location.pathname);
 
 let state = { today: "", plans: [], statuses: [] };
 let cal = null;
@@ -1345,19 +1393,77 @@ function renderAll(){
   renderInfoOptions();
   renderTimeline();
   if (onCalendarPage) renderCalendar();
+  if (onProjectedPage) renderProjected();
+}
+
+/* -------------------------------------------------------------- projected */
+const GANTT_DAY = 6;
+function renderProjected(){
+  const el = $("#projChart");
+  const rows = [];
+  for (const plan of state.plans){
+    plan.videos.forEach((video, i) => {
+      const prev = plan.videos[i - 1];
+      const start = prev ? prev.date : plan.start_date;
+      rows.push({ plan, video, start: start < video.date ? start : video.date });
+    });
+  }
+  if (!rows.length){
+    el.innerHTML = '<p class="plan-empty">Nothing to project yet. Add videos to a plan.</p>';
+    return;
+  }
+  const earliest = rows.reduce((a, r) => (r.start < a ? r.start : a), rows[0].start);
+  const latest = rows.reduce((a, r) => (r.video.date > a ? r.video.date : a), state.today || rows[0].video.date);
+  const origin = addDays(parseISO(earliest), -3);
+  const end = addDays(parseISO(latest), 7);
+  const px = d => Math.round((d - origin) / DAY) * GANTT_DAY;
+  const width = px(end);
+  const todayX = px(parseISO(state.today || toISO(new Date()))) + GANTT_DAY / 2;
+
+  const months = [];
+  for (let cursor = new Date(origin.getFullYear(), origin.getMonth(), 1); cursor < end; cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)){
+    const next = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+    const s = cursor < origin ? origin : cursor;
+    const e = next > end ? end : next;
+    months.push('<span class="g-month" style="left:' + px(s) + 'px;width:' + (px(e) - px(s)) + 'px">' +
+      MO[s.getMonth()] + " " + s.getFullYear() + '</span>');
+  }
+
+  const body = rows.map(({ plan, video, start }) => {
+    const meta = STATUS[video.status] || STATUS.idea;
+    const left = px(parseISO(start));
+    const w = Math.max(px(parseISO(video.date)) - left, 6);
+    const label = fmtShort(start) + " → " + fmtShort(video.date) + " · " + meta.label;
+    return '<div class="g-row' + (video.status === "archived" ? " is-archived" : "") + '" style="--c:' + plan.color + '">' +
+      '<div class="g-label"><span class="g-title">' + (video.position + 1) + '. ' + esc(video.title) + '</span>' +
+        '<span class="g-plan">' + esc(plan.name) + '</span></div>' +
+      '<div class="g-track" style="width:' + width + 'px">' +
+        '<i class="g-today" style="left:' + todayX + 'px"></i>' +
+        '<button class="g-bar" data-video="' + video.id + '" title="' + esc(video.title + " · " + label) + '" ' +
+          'style="left:' + left + 'px;width:' + w + 'px;--st:' + meta.color + '"></button>' +
+      '</div>' +
+    '</div>';
+  }).join("");
+
+  el.innerHTML =
+    '<div class="g-scroll"><div class="g-inner">' +
+      '<div class="g-head"><div class="g-corner">Video</div>' +
+        '<div class="g-months" style="width:' + width + 'px">' + months.join("") + '</div></div>' +
+      body +
+    '</div></div>';
 }
 
 /* ------------------------------------------------------------------- boot */
 function showPage(){
   const timeline = $("#view-timeline");
   const calendar = $("#view-calendar");
-  timeline.hidden = onCalendarPage;
+  const projected = $("#view-projected");
+  timeline.hidden = onCalendarPage || onProjectedPage;
   calendar.hidden = !onCalendarPage;
-  $$(".tab").forEach(tab => {
-    const isCalendar = tab.dataset.view === "calendar";
-    tab.classList.toggle("is-active", isCalendar === onCalendarPage);
-  });
-  document.title = (onCalendarPage ? "Calendar" : "Timeline") + " · ChannelScheduler";
+  projected.hidden = !onProjectedPage;
+  const current = onCalendarPage ? "calendar" : onProjectedPage ? "projected" : "timeline";
+  $$(".tab").forEach(tab => tab.classList.toggle("is-active", tab.dataset.view === current));
+  document.title = (onCalendarPage ? "Calendar" : onProjectedPage ? "Projected" : "Timeline") + " · ChannelScheduler";
 }
 
 function wireGlobal(){
@@ -1367,6 +1473,11 @@ function wireGlobal(){
 
   wireTimeline();
   if (onCalendarPage) wireCalendar();
+  $("#projChart").addEventListener("click", event => {
+    const bar = event.target.closest("[data-video]");
+    const found = bar && findVideo(bar.dataset.video);
+    if (found) videoModal(found.video, found.plan);
+  });
 
   $("#modal").addEventListener("mousedown", event => {
     if (event.target === $("#modal")) closeModal();

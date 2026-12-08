@@ -605,7 +605,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path = urlparse(self.path).path
         try:
-            if path in ("/", "/index.html", "/calendar", "/calendar/"):
+            if path in ("/", "/index.html", "/calendar", "/calendar/", "/projected", "/projected/"):
                 with open(os.path.join(BASE, "index.html"), "rb") as handle:
                     body = handle.read()
                 self._send(200, body, "text/html; charset=utf-8")
