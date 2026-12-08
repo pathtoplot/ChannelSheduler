@@ -149,6 +149,12 @@
     padding:18px 20px 14px;border-bottom:1px solid var(--line-soft);
   }
   .plan-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+  .plan-title.is-toggle{cursor:pointer;user-select:none;border-radius:8px}
+  .plan-title.is-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+  .chev{width:14px;height:14px;flex:0 0 auto;stroke:var(--faint);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s,stroke .15s;margin-right:-2px}
+  .plan-title.is-toggle:hover .chev{stroke:var(--text)}
+  .plan:not(.is-collapsed) .chev{transform:rotate(90deg)}
+  .plan.is-collapsed .plan-head{border-bottom-color:transparent}
   .dot{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 16%,transparent)}
   .plan-title h2{font-size:17px;font-weight:640;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46ch}
   .pill{
@@ -674,6 +680,7 @@ function ask({ title, message, ok = "Confirm", danger = false }){
 /* -------------------------------------------------------------- timeline */
 const PAGE_SIZE = 15;
 const planPages = {};
+const collapsedPlans = new Set(JSON.parse(localStorage.getItem("cs-collapsed-plans") || "[]"));
 
 function renderTimeline(){
   const wrap = $("#plans");
@@ -732,15 +739,18 @@ function planCard(plan){
     .concat(videos.filter(v => v.status === "archived"));
   const shown = ordered.slice(start, start + PAGE_SIZE);
   const pages = pageCount(plan);
-  const rows = videos.length
+  const expanded = !collapsedPlans.has(plan.id);
+  const rows = !expanded ? "" : videos.length
     ? '<ol class="videos">' + shown.map(v => videoRow(v)).join("") + '</ol>' +
       (pages > 1 ? pagerRow(plan, page, pages, start, shown.length) : "")
     : '<p class="plan-empty">No videos yet — add a few to lay out the timeline.</p>';
 
   return (
-    '<article class="plan" style="--c:' + plan.color + '" data-plan="' + plan.id + '">' +
+    '<article class="plan' + (expanded ? "" : " is-collapsed") + '" style="--c:' + plan.color + '" data-plan="' + plan.id + '">' +
       '<header class="plan-head">' +
-        '<div class="plan-title">' +
+        '<div class="plan-title is-toggle" role="button" tabindex="0" data-act="toggle-plan" data-plan="' + plan.id + '" ' +
+            'aria-expanded="' + expanded + '" title="' + (expanded ? "Collapse" : "Expand") + ' this plan">' +
+          '<svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>' +
           '<span class="dot"></span>' +
           '<h2 title="' + esc(plan.name) + '">' + esc(plan.name) + '</h2>' +
           '<span class="pill">' + freqLabel(plan) + '</span>' +
@@ -1208,6 +1218,12 @@ function wireTimeline(){
 
     if (act === "add" && plan) addVideosModal(plan);
     else if (act === "settings" && plan) planModal(plan);
+    else if (act === "toggle-plan" && plan){
+      if (collapsedPlans.has(plan.id)) collapsedPlans.delete(plan.id);
+      else collapsedPlans.add(plan.id);
+      localStorage.setItem("cs-collapsed-plans", JSON.stringify([...collapsedPlans]));
+      renderTimeline();
+    }
     else if (act === "page" && plan){
       planPages[plan.id] = currentPage(plan) + Number(target.dataset.dir);
       renderTimeline();
@@ -1238,6 +1254,10 @@ function wireTimeline(){
   wrap.addEventListener("change", event => {
     const input = event.target.closest("[data-video-title]");
     if (input) saveTitle(input);
+  });
+  wrap.addEventListener("keydown", event => {
+    const toggle = event.target.closest(".plan-title.is-toggle");
+    if (toggle && (event.key === "Enter" || event.key === " ")){ event.preventDefault(); toggle.click(); }
   });
   wrap.addEventListener("keydown", event => {
     const input = event.target.closest("[data-video-title]");
